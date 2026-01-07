@@ -1,0 +1,359 @@
+#include <SPI.h>
+#include <MFRC522.h>
+#include "DFRobotDFPlayerMini.h"
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1);
+
+// Pines RFID
+#define SS_PIN  5
+#define RST_PIN 27
+MFRC522 rfid(SS_PIN, RST_PIN);
+
+// DFPlayer
+DFRobotDFPlayerMini myDFPlayer;
+
+// Estructura UID flexible
+struct TarjetaCancion {
+  byte uid[10];
+  byte uidSize;
+  int cancion;
+  const char* nombre;   // ← Añadimos nombre de la canción
+  int volumen; // ← volumen recomendado para esta canción
+};
+
+// Tabla de tarjetas
+TarjetaCancion tarjetas[] = {
+  { {0x04, 0x7F, 0x3D, 0x55, 0xC5, 0x2A, 0x81}, 7, 0, "Parar Reproduccion" },
+  { {0x66, 0xC9, 0xA5, 0x05}, 4, 1, "Cancion 1, Barnyard", 26 },
+  { {0x04, 0xD7, 0xFD, 0x56, 0xC5, 0x2A, 0x81}, 7, 2, "Cancion 2, E.T.", 45 },
+  { {0x04, 0x8E, 0x27, 0x58, 0XC5, 0X2A, 0X81}, 7, 3, "Cancion 3, AhI Viene la DecepciOn", 20 },
+  { {0x04, 0x3F, 0x28, 0x58, 0XC5, 0X2A, 0X81}, 7, 4, "Cancion 4, Musica Clasica", 35 },
+  { {0x04, 0x15, 0xCA, 0x58, 0xC5, 0x2A, 0x81}, 7, 5, "Cancion 5, The Beatles - Blackbird", 25 }
+
+};
+
+//#define NUM_TARJETAS 6
+
+#define NUM_TARJETAS (sizeof(tarjetas) / sizeof(tarjetas[0]))
+
+// 00 Animaciones      ------------------------------------------------
+// Función para mostrar la pantalla de reposo
+void mostrarPantallaReposo() {
+  display.clearDisplay();
+  display.setCursor(0, 0);
+  //display.println("Que escuchamos?");
+  display.println("Que quieres escuchar?");
+  display.setCursor(0, 16);
+  display.println("Esperando para");
+  display.setCursor(0, 26);
+  display.println("reproducir...");
+  display.display();
+}
+
+//void animacionEcualizador() {
+//  static int frame = 0;
+
+//  // Alturas de las barras en cada frame
+//  int barras[5][5] = {
+//    {10, 20, 30, 20, 10},
+//    {20, 30, 10, 30, 20},
+//    {30, 10, 20, 10, 30},
+//    {20, 30, 10, 30, 20},
+//    {10, 20, 30, 20, 10}
+//  };
+
+//  display.clearDisplay();
+
+//  // Dibujar barras
+//  for (int i = 0; i < 5; i++) {
+//    int h = barras[frame][i];
+//    display.fillRect(10 + i * 20, 64 - h, 15, h, SSD1306_WHITE);
+//  }
+//
+//  display.display();
+//
+//  frame = (frame + 1) % 5;  // Cambiar frame
+//}
+//-------------------------------------
+
+
+
+
+//   01  -----------------------------
+// 🙂 Carita sonriente
+//static const unsigned char PROGMEM cara_sonrisa[] = {
+//  0x00,0x00,0x3C,0x3C,0x42,0x42,0xA5,0xA5,
+//  0x81,0x81,0xA5,0xA5,0x99,0x99,0x42,0x42,
+//  0x3C,0x3C,0x00,0x00
+//};
+
+// 😉 Carita guiñando
+//static const unsigned char PROGMEM cara_guino[] = {
+//  0x00,0x00,0x3C,0x3C,0x42,0x42,0xA5,0xA5,
+//  0x81,0x81,0xA5,0xA5,0xBD,0xBD,0x42,0x42,
+//  0x3C,0x3C,0x00,0x00
+//};
+
+// 😮 Carita sorprendida
+//static const unsigned char PROGMEM cara_sorpresa[] = {
+//  0x00,0x00,0x3C,0x3C,0x42,0x42,0xA5,0xA5,
+//  0x81,0x81,0x99,0x99,0xA5,0xA5,0x42,0x42,
+//  0x3C,0x3C,0x00,0x00
+//};
+// 01 ------------------------------
+
+
+
+// 😄 Animación de caritas
+//void animacionCaritas() {
+//  static int frame = 0;
+
+//  display.clearDisplay();
+
+  // Seleccionar frame
+  //if (frame == 0) {
+  //  display.drawBitmap(56, 24, cara_sonrisa, 16, 16, SSD1306_WHITE);
+  //} else if (frame == 1) {
+  //  display.drawBitmap(56, 24, cara_guino, 16, 16, SSD1306_WHITE);
+  //} else {
+  //  display.drawBitmap(56, 24, cara_sorpresa, 16, 16, SSD1306_WHITE);
+  //}
+
+  //display.display();
+
+  //frame = (frame + 1) % 3;  // Cambiar entre 3 caritas
+//}
+
+// 02 -------------------------------------------
+void animacionTexto() {
+  static int frame = 0;
+
+  const char* caritas[] = {
+    ":)",
+    ";)",
+    "^_^",
+    "(*_*)"
+  };
+
+  int textSize = 2;  // Tamaño grande para la carita
+  display.clearDisplay();
+
+  // Título arriba (tamaño normal)
+  display.setTextSize(1);
+  display.setCursor(0, 0);
+  display.println("Reproduciendo...");
+
+  // Calcular ancho del texto actual
+  int longitud = strlen(caritas[frame]);
+  int anchoTexto = longitud * 6 * textSize;
+  int x = (128 - anchoTexto) / 2;
+
+  // Calcular posición vertical centrada
+  int altoTexto = 8 * textSize;
+  int y = (64 - altoTexto) / 2;
+
+  // Carita centrada y grande
+  display.setTextSize(textSize);
+  display.setCursor(x, y);
+  display.println(caritas[frame]);
+
+  display.display();
+
+  // 🔥 MUY IMPORTANTE: volver al tamaño normal
+  display.setTextSize(1);
+
+  frame = (frame + 1) % 4;
+}
+
+
+// 02 --------------------------------------------------
+
+
+void setup() {
+  Serial.begin(115200);
+  SPI.begin();
+  rfid.PCD_Init();
+
+  // OLED
+  if (!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) {
+    Serial.println("OLED no encontrada");
+    while (true);
+  }
+
+  display.setTextSize(1);
+  display.setTextColor(SSD1306_WHITE);
+
+  // Mostrar pantalla inicial
+  mostrarPantallaReposo();
+
+  // DFPlayer
+  Serial2.begin(9600, SERIAL_8N1, 16, 17);
+  if (!myDFPlayer.begin(Serial2)) {
+    Serial.println("Error DFPlayer");
+    display.clearDisplay();
+    display.setCursor(0, 0);
+    display.println("Error DFPlayer");
+    display.display();
+    while (true);
+  }
+
+  //myDFPlayer.volume(28);
+
+}
+
+void loop() {
+  if (!rfid.PICC_IsNewCardPresent() || !rfid.PICC_ReadCardSerial())
+    return;
+
+  // Mostrar UID en Serial
+  Serial.print("UID: ");
+  for (byte i = 0; i < rfid.uid.size; i++) {
+    Serial.print(rfid.uid.uidByte[i] < 0x10 ? " 0" : " ");
+    Serial.print(rfid.uid.uidByte[i], HEX);
+  }
+  Serial.println();
+
+  bool encontrada = false;  // ← Para saber si la tarjeta coincide con alguna
+
+  // Buscar coincidencia
+  for (int i = 0; i < NUM_TARJETAS; i++) {
+
+        if (rfid.uid.size == tarjetas[i].uidSize &&
+        memcmp(rfid.uid.uidByte, tarjetas[i].uid, tarjetas[i].uidSize) == 0)
+    {
+        encontrada = true;
+
+        // 🔴 TAG ESPECIAL PARA PARAR REPRODUCCIÓN
+        if (tarjetas[i].cancion == 0) {
+            Serial.println("Parando reproduccion");
+
+            display.clearDisplay();
+            display.setCursor(0, 0);
+            display.println("Reproduccion");
+            display.setCursor(0, 16);
+            display.println("detenida");
+            display.display();
+
+            myDFPlayer.stop();
+            delay(2000);            
+            mostrarPantallaReposo();
+            return;   // ← Muy importante
+        }
+
+        // 🔵 SI NO ES TAG DE PARAR → REPRODUCIR CANCIÓN
+        Serial.print("Reproduciendo: ");
+        Serial.println(tarjetas[i].cancion);
+
+        // Mostrar título
+        display.clearDisplay();
+        display.setCursor(0, 0);
+        display.println("Reproduciendo:");
+        display.setCursor(0, 16);
+        display.println(tarjetas[i].nombre);
+        display.display();
+
+        // 🔊 Reproducir canción INMEDIATAMENTE
+        myDFPlayer.stop();
+        delay(150);
+        myDFPlayer.volume(tarjetas[i].volumen); // ← volumen por canción
+        myDFPlayer.play(tarjetas[i].cancion);
+        
+        
+        // ⏳ Mantener el título 10 segundos
+        unsigned long pausaInicio = millis();
+        while (millis() - pausaInicio < 10000) { // ← 10 segundos
+            if (rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial()) {
+                return;
+            }
+        }
+
+        // ⏱️ Ahora empieza la animación
+        unsigned long tiempoInicio = millis();
+        unsigned long tiempoMostrar = 30000; // ← 30 segundos de animación
+
+        // 00 Animaciones      ------------------------------------------------
+        //while (millis() - tiempoInicio < tiempoMostrar) {
+        //    if (rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial()) {
+        //        return;
+        //    }
+        //    delay(10);
+        //}
+        //----------------------------------------------------
+
+        //while (millis() - tiempoInicio < tiempoMostrar) {
+
+        //// Si aparece otra tarjeta, salir inmediatamente
+        //if (rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial()) {
+        //    return;
+        //}
+
+        //  animacionEcualizador();  // ← Animación en cada frame
+        //  delay(120);              // Velocidad de animación
+      //}
+
+
+
+
+        // 01   --------------------------
+        //while (millis() - tiempoInicio < tiempoMostrar) {
+
+            // Si aparece otra tarjeta, salir inmediatamente
+        //    if (rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial()) {
+        //        return;
+        //    }
+
+        //    animacionCaritas();  // ← Animación de caritas
+        //    delay(300);          // Velocidad de animación
+        //}
+        // 01 --------------------------------
+
+        // 02 ------------------------------
+        while (millis() - tiempoInicio < tiempoMostrar) {
+
+            // Si aparece otra tarjeta, salir inmediatamente
+            if (rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial()) {
+                return;
+            }
+
+            animacionTexto();  // ← Animación con caritas
+            delay(300);        // Velocidad de animación
+        }
+        // 02 --------------------
+
+
+
+        mostrarPantallaReposo();
+        break;
+    }
+    
+
+  }
+
+  // Si NO se encontró ninguna coincidencia → mensaje de error
+  if (!encontrada) {
+    Serial.println("Cancion no reconocida");
+
+    display.clearDisplay();
+    display.setCursor(0, 0);
+    display.println("Cancion NO");
+    display.setCursor(0, 16);
+    display.println("reconocida,");
+    display.setCursor(0, 26);
+    display.println("intenta con otra");
+    display.display();
+
+    delay(3000);  // Mostrar el mensaje 3 segundos
+
+    mostrarPantallaReposo();
+  }
+
+  rfid.PICC_HaltA();
+  delay(300);
+}
+
